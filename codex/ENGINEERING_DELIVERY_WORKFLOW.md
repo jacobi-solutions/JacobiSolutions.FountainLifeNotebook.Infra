@@ -33,7 +33,7 @@ The script runs Terraform formatting and validation when Terraform is installed.
 - Do not run `terraform apply`, `terraform destroy`, AWS CLI mutations, secret writes, Cognito user creation, ECS updates, S3 uploads, or CloudFront invalidations without explicit user approval.
 - Terraform plans are acceptable for review after AWS credentials are configured, but they still require care because they inspect account state.
 - Never commit `terraform.tfvars`, `backend.tf`, `.terraform.lock.hcl` changes created from an account-specific initialization unless Shane explicitly asks.
-- Keep MongoDB Atlas connection strings and OpenAI API keys in Secrets Manager values, not Terraform variables or GitHub repository secrets.
+- Keep MongoDB Atlas connection strings in Secrets Manager values, not Terraform variables or GitHub repository secrets. Bedrock is invoked through the ECS task role and does not need an app API key.
 
 ## Required GitHub Outputs
 

@@ -58,10 +58,6 @@ output "mongodb_secret_name" {
   value = aws_secretsmanager_secret.mongodb_uri.name
 }
 
-output "openai_secret_name" {
-  value = aws_secretsmanager_secret.openai_api_key.name
-}
-
 output "github_backend_repository_variables" {
   value = {
     AWS_REGION                 = var.aws_region

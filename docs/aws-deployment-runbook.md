@@ -10,7 +10,8 @@ The first deploy should prove the real AWS path without adding more product feat
 - CloudFront proxies `/api/*` to the backend ALB, so the browser uses one HTTPS origin.
 - Cognito provides deployed login with admin-created demo users.
 - MongoDB Atlas stores app data.
-- Secrets Manager stores MongoDB and OpenAI secrets consumed by ECS.
+- Secrets Manager stores the MongoDB Atlas URI consumed by ECS.
+- The ECS task role invokes Amazon Bedrock; no LLM API key is stored.
 
 ## Bootstrap
 
@@ -32,17 +33,14 @@ The first deploy should prove the real AWS path without adding more product feat
    terraform apply
    ```
 
-8. Populate Secrets Manager:
+8. Populate the MongoDB secret in Secrets Manager:
 
    ```bash
    aws secretsmanager put-secret-value \
      --secret-id "$(terraform output -raw mongodb_secret_name)" \
      --secret-string "mongodb+srv://..."
-
-   aws secretsmanager put-secret-value \
-     --secret-id "$(terraform output -raw openai_secret_name)" \
-     --secret-string "sk-..."
    ```
+9. Enable Bedrock model access for the configured `bedrock_model_id` in the selected AWS region.
 
 ## GitHub Repository Variables
 
@@ -80,13 +78,14 @@ The user will receive a temporary password flow unless message delivery is suppr
 ## Expected Deploy Order
 
 1. Terraform apply creates empty infrastructure.
-2. Populate Secrets Manager values.
-3. Run backend `Deploy Backend` workflow. This pushes the first real image and scales ECS up.
-4. Set `backend_desired_count = 1` in `terraform.tfvars` for later Terraform applies.
-5. Run frontend `Deploy Static Site` workflow.
-6. Open `terraform output -raw frontend_url`.
-7. Sign in with a Cognito demo user.
-8. Upload a small PDF and ask a grounded notebook question.
+2. Populate the MongoDB Secrets Manager value.
+3. Enable Bedrock model access.
+4. Run backend `Deploy Backend` workflow. This pushes the first real image and scales ECS up.
+5. Set `backend_desired_count = 1` in `terraform.tfvars` for later Terraform applies.
+6. Run frontend `Deploy Static Site` workflow.
+7. Open `terraform output -raw frontend_url`.
+8. Sign in with a Cognito demo user.
+9. Upload a small PDF and ask a grounded notebook question.
 
 ## Deferred Hardening
 

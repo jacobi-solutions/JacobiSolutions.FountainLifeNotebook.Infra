@@ -255,7 +255,7 @@ resource "aws_security_group" "backend" {
   }
 
   egress {
-    description = "Outbound internet for Atlas, OpenAI, Cognito JWKS, and AWS APIs"
+    description = "Outbound internet for Atlas, Bedrock, Cognito JWKS, and AWS APIs"
     from_port   = 0
     to_port     = 0
     protocol    = "-1"
@@ -450,11 +450,6 @@ resource "aws_secretsmanager_secret" "mongodb_uri" {
   description = "MongoDB Atlas connection string injected into ECS as MONGODB_URI."
 }
 
-resource "aws_secretsmanager_secret" "openai_api_key" {
-  name        = "${local.name_prefix}/openai-api-key"
-  description = "OpenAI API key injected into ECS as OPENAI_API_KEY."
-}
-
 resource "aws_cloudwatch_log_group" "backend" {
   name              = "/ecs/${local.name_prefix}/backend"
   retention_in_days = 30
@@ -495,8 +490,7 @@ resource "aws_iam_role_policy" "ecs_task_execution_secrets" {
           "secretsmanager:GetSecretValue"
         ]
         Resource = [
-          aws_secretsmanager_secret.mongodb_uri.arn,
-          aws_secretsmanager_secret.openai_api_key.arn
+          aws_secretsmanager_secret.mongodb_uri.arn
         ]
       }
     ]
@@ -540,6 +534,25 @@ resource "aws_iam_role_policy" "ecs_task_documents" {
   })
 }
 
+resource "aws_iam_role_policy" "ecs_task_bedrock" {
+  name = "${local.name_prefix}-bedrock"
+  role = aws_iam_role.ecs_task.id
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Effect = "Allow"
+        Action = [
+          "bedrock:InvokeModel",
+          "bedrock:InvokeModelWithResponseStream"
+        ]
+        Resource = "arn:aws:bedrock:${var.aws_region}::foundation-model/${var.bedrock_model_id}"
+      }
+    ]
+  })
+}
+
 resource "aws_ecs_cluster" "app" {
   name = local.name_prefix
 }
@@ -573,22 +586,21 @@ resource "aws_ecs_task_definition" "backend" {
         { name = "AWS_REGION", value = var.aws_region },
         { name = "COGNITO_CLIENT_ID", value = aws_cognito_user_pool_client.frontend.id },
         { name = "COGNITO_USER_POOL_ID", value = aws_cognito_user_pool.app.id },
+        { name = "BEDROCK_MODEL_ID", value = var.bedrock_model_id },
         { name = "DOCUMENT_STORAGE_PROVIDER", value = "s3" },
         { name = "FRONTEND_ORIGIN", value = local.frontend_origin },
-        { name = "LLM_PROVIDER", value = "openai" },
+        { name = "LLM_PROVIDER", value = "bedrock" },
         { name = "LOG_APPLICATION_NAME", value = "FountainLifeNotebook.Backend" },
         { name = "LOG_DIRECTORY", value = "/tmp/logs" },
         { name = "LOG_FILE_NAME", value = "backend-%DATE%.log" },
         { name = "LOG_LEVEL", value = "Information" },
         { name = "MONGODB_DATABASE", value = var.mongodb_database_name },
-        { name = "OPENAI_MODEL", value = var.openai_model },
         { name = "PORT", value = "3000" },
         { name = "STORAGE_BUCKET_NAME", value = aws_s3_bucket.documents.bucket }
       ]
 
       secrets = [
-        { name = "MONGODB_URI", valueFrom = aws_secretsmanager_secret.mongodb_uri.arn },
-        { name = "OPENAI_API_KEY", valueFrom = aws_secretsmanager_secret.openai_api_key.arn }
+        { name = "MONGODB_URI", valueFrom = aws_secretsmanager_secret.mongodb_uri.arn }
       ]
 
       logConfiguration = {

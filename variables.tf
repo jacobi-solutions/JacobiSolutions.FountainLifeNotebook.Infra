@@ -57,10 +57,19 @@ variable "mongodb_database_name" {
   default     = "fountain-life-notebook"
 }
 
-variable "openai_model" {
-  description = "OpenAI model used by the deployed backend."
+variable "bedrock_model_id" {
+  description = "Amazon Bedrock model ID used by the deployed backend."
   type        = string
-  default     = "gpt-4.1-mini"
+  default     = "amazon.nova-lite-v1:0"
+
+  validation {
+    condition = (
+      !strcontains(var.bedrock_model_id, "*") &&
+      !startswith(var.bedrock_model_id, "arn:") &&
+      can(regex("^[A-Za-z0-9._:-]+$", var.bedrock_model_id))
+    )
+    error_message = "bedrock_model_id must be a foundation model ID, not an ARN or wildcard."
+  }
 }
 
 variable "additional_cognito_callback_urls" {
