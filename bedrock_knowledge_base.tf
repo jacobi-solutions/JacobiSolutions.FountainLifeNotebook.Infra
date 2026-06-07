@@ -47,6 +47,13 @@ resource "aws_opensearchserverless_collection" "bedrock_kb" {
   description = "Vector store for Fountain Life Notebook Bedrock Knowledge Base."
   type        = "VECTORSEARCH"
 
+  lifecycle {
+    precondition {
+      condition     = contains(["demo", "dev", "development", "local"], lower(var.environment))
+      error_message = "The Bedrock Knowledge Base OpenSearch Serverless collection is public for demo use only. Configure private VPC endpoint access before using a non-demo environment."
+    }
+  }
+
   depends_on = [
     aws_opensearchserverless_security_policy.bedrock_kb_encryption,
     aws_opensearchserverless_security_policy.bedrock_kb_network
