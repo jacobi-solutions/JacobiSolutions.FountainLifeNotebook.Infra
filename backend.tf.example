@@ -1,0 +1,11 @@
+# Copy this to backend.tf after creating a Terraform state bucket and lock table.
+# Do not commit account-specific backend.tf files.
+terraform {
+  backend "s3" {
+    bucket         = "replace-with-terraform-state-bucket"
+    key            = "fountain-life-notebook/demo/terraform.tfstate"
+    region         = "us-east-1"
+    dynamodb_table = "replace-with-terraform-lock-table"
+    encrypt        = true
+  }
+}

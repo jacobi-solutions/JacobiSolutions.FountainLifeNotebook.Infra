@@ -1,0 +1,7 @@
+aws_region            = "us-east-1"
+environment           = "demo"
+cognito_domain_prefix = "fountain-life-notebook-demo-your-suffix"
+
+# Optional: add a custom domain later after DNS and ACM are ready.
+additional_cognito_callback_urls = []
+additional_cognito_logout_urls   = []

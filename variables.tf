@@ -1,0 +1,91 @@
+variable "aws_region" {
+  description = "AWS region for regional resources. CloudFront remains global."
+  type        = string
+  default     = "us-east-1"
+}
+
+variable "project_name" {
+  description = "Short project name used in AWS resource names."
+  type        = string
+  default     = "fountain-life-notebook"
+}
+
+variable "environment" {
+  description = "Deployment environment name."
+  type        = string
+  default     = "demo"
+}
+
+variable "owner_tag" {
+  description = "Owner tag for cost allocation."
+  type        = string
+  default     = "jacobi-solutions"
+}
+
+variable "backend_image_tag" {
+  description = "Initial backend image tag for the ECS task definition. GitHub deploys replace this."
+  type        = string
+  default     = "bootstrap"
+}
+
+variable "backend_desired_count" {
+  description = "Number of backend ECS tasks to run. Keep 0 until the first backend image has been pushed."
+  type        = number
+  default     = 0
+}
+
+variable "backend_cpu" {
+  description = "Fargate task CPU units."
+  type        = number
+  default     = 512
+}
+
+variable "backend_memory" {
+  description = "Fargate task memory in MiB."
+  type        = number
+  default     = 1024
+}
+
+variable "cognito_domain_prefix" {
+  description = "Globally unique Cognito hosted UI domain prefix."
+  type        = string
+}
+
+variable "mongodb_database_name" {
+  description = "Mongo database name used by the deployed backend."
+  type        = string
+  default     = "fountain-life-notebook"
+}
+
+variable "openai_model" {
+  description = "OpenAI model used by the deployed backend."
+  type        = string
+  default     = "gpt-4.1-mini"
+}
+
+variable "additional_cognito_callback_urls" {
+  description = "Extra Cognito callback URLs, for example a later custom frontend domain."
+  type        = list(string)
+  default     = []
+}
+
+variable "additional_cognito_logout_urls" {
+  description = "Extra Cognito logout URLs, for example a later custom frontend domain."
+  type        = list(string)
+  default     = []
+}
+
+variable "github_repositories" {
+  description = "GitHub repositories allowed to assume the deploy role through GitHub OIDC."
+  type        = list(string)
+  default = [
+    "jacobi-solutions/JacobiSolutions.FountainLifeNotebook.Backend",
+    "jacobi-solutions/jacobi-solutions.fountain-life-notebook.frontend"
+  ]
+}
+
+variable "github_deploy_branch_refs" {
+  description = "Branch names allowed to assume the GitHub Actions deploy role."
+  type        = list(string)
+  default     = ["main"]
+}
