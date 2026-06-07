@@ -547,7 +547,36 @@ resource "aws_iam_role_policy" "ecs_task_bedrock" {
           "bedrock:InvokeModel",
           "bedrock:InvokeModelWithResponseStream"
         ]
-        Resource = "arn:aws:bedrock:${var.aws_region}::foundation-model/${var.bedrock_model_id}"
+        Resource = local.bedrock_generation_model_arn
+      },
+      {
+        Effect = "Allow"
+        Action = [
+          "bedrock:DeleteKnowledgeBaseDocuments",
+          "bedrock:GetKnowledgeBaseDocuments",
+          "bedrock:IngestKnowledgeBaseDocuments",
+          "bedrock:Retrieve",
+          "bedrock:RetrieveAndGenerate"
+        ]
+        Resource = aws_bedrockagent_knowledge_base.documents.arn
+      }
+    ]
+  })
+}
+
+resource "aws_iam_role_policy" "ecs_task_cognito_admin" {
+  name = "${local.name_prefix}-cognito-admin"
+  role = aws_iam_role.ecs_task.id
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Effect = "Allow"
+        Action = [
+          "cognito-idp:AdminCreateUser"
+        ]
+        Resource = aws_cognito_user_pool.app.arn
       }
     ]
   })
@@ -586,6 +615,9 @@ resource "aws_ecs_task_definition" "backend" {
         { name = "AWS_REGION", value = var.aws_region },
         { name = "COGNITO_CLIENT_ID", value = aws_cognito_user_pool_client.frontend.id },
         { name = "COGNITO_USER_POOL_ID", value = aws_cognito_user_pool.app.id },
+        { name = "BEDROCK_KNOWLEDGE_BASE_DATA_SOURCE_ID", value = aws_bedrockagent_data_source.documents.data_source_id },
+        { name = "BEDROCK_KNOWLEDGE_BASE_ID", value = aws_bedrockagent_knowledge_base.documents.id },
+        { name = "BEDROCK_KNOWLEDGE_BASE_MODEL_ARN", value = local.bedrock_generation_model_arn },
         { name = "BEDROCK_MODEL_ID", value = var.bedrock_model_id },
         { name = "DOCUMENT_STORAGE_PROVIDER", value = "s3" },
         { name = "FRONTEND_ORIGIN", value = local.frontend_origin },
@@ -596,6 +628,7 @@ resource "aws_ecs_task_definition" "backend" {
         { name = "LOG_LEVEL", value = "Information" },
         { name = "MONGODB_DATABASE", value = var.mongodb_database_name },
         { name = "PORT", value = "3000" },
+        { name = "RETRIEVAL_PROVIDER", value = "bedrock-kb" },
         { name = "STORAGE_BUCKET_NAME", value = aws_s3_bucket.documents.bucket }
       ]
 

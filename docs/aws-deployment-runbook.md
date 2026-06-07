@@ -11,7 +11,9 @@ The first deploy should prove the real AWS path without adding more product feat
 - Cognito provides deployed login with admin-created demo users.
 - MongoDB Atlas stores app data.
 - Secrets Manager stores the MongoDB Atlas URI consumed by ECS.
-- The ECS task role invokes Amazon Bedrock; no LLM API key is stored.
+- Bedrock Knowledge Bases performs deployed document retrieval with Bedrock-managed chunking and embeddings.
+- OpenSearch Serverless stores the Bedrock Knowledge Base vectors.
+- The ECS task role invokes Amazon Bedrock and Knowledge Base APIs; no LLM API key is stored.
 
 ## Bootstrap
 
@@ -40,7 +42,61 @@ The first deploy should prove the real AWS path without adding more product feat
      --secret-id "$(terraform output -raw mongodb_secret_name)" \
      --secret-string "mongodb+srv://..."
    ```
-9. Enable Bedrock model access for the configured `bedrock_model_id` in the selected AWS region.
+9. Enable Bedrock model access for the configured `bedrock_model_id` and `bedrock_embedding_model_id` in the selected AWS region.
+10. Create the OpenSearch Serverless vector index before the Knowledge Base can finish creation. With the current AWS provider lock, Terraform creates the collection and policies but does not create the index. If the first `terraform apply` fails while creating `aws_bedrockagent_knowledge_base.documents` because the index is missing, create the index and rerun `terraform apply`.
+
+The index must use:
+   - Index name: `bedrock_knowledge_base_vector_index_name`
+   - Vector field: `bedrock-knowledge-base-vector`
+   - Text field: `AMAZON_BEDROCK_TEXT_CHUNK`
+   - Metadata field: `AMAZON_BEDROCK_METADATA`
+   - Dimension matching `bedrock_embedding_model_id`, 1024 for `amazon.titan-embed-text-v2:0`
+
+Example signed index request, run by the same principal that applied Terraform and is included in the OpenSearch Serverless data access policy:
+
+```bash
+export AWS_REGION="us-east-1"
+export COLLECTION_ENDPOINT="$(terraform output -raw bedrock_knowledge_base_opensearch_collection_endpoint)"
+export INDEX_NAME="$(terraform output -raw bedrock_knowledge_base_vector_index_name)"
+
+curl --fail --request PUT "${COLLECTION_ENDPOINT}/${INDEX_NAME}" \
+  --aws-sigv4 "aws:amz:${AWS_REGION}:aoss" \
+  --user "${AWS_ACCESS_KEY_ID}:${AWS_SECRET_ACCESS_KEY}" \
+  ${AWS_SESSION_TOKEN:+-H "x-amz-security-token: ${AWS_SESSION_TOKEN}"} \
+  --header "content-type: application/json" \
+  --data '{
+    "settings": {
+      "index": {
+        "knn": true,
+        "knn.algo_param.ef_search": 100
+      }
+    },
+    "mappings": {
+      "properties": {
+        "bedrock-knowledge-base-vector": {
+          "type": "knn_vector",
+          "dimension": 1024,
+          "method": {
+            "name": "hnsw",
+            "engine": "faiss",
+            "space_type": "l2",
+            "parameters": {
+              "ef_construction": 100,
+              "m": 16
+            }
+          }
+        },
+        "AMAZON_BEDROCK_TEXT_CHUNK": {
+          "type": "text"
+        },
+        "AMAZON_BEDROCK_METADATA": {
+          "type": "text",
+          "index": false
+        }
+      }
+    }
+  }'
+```
 
 ## GitHub Repository Variables
 
@@ -85,14 +141,18 @@ The user will receive a temporary password flow unless message delivery is suppr
 6. Run frontend `Deploy Static Site` workflow.
 7. Open `terraform output -raw frontend_url`.
 8. Sign in with a Cognito demo user.
-9. Upload a small PDF and ask a grounded notebook question.
+9. Create a notebook, upload a small PDF, and ask a grounded notebook question. The backend should store the uploaded document under the notebook-specific S3 prefix and ingest it into the Bedrock Knowledge Base with notebook metadata.
+10. From a notebook where the signed-in user is `owner`, use Add user to invite a demo user by email. The backend calls Cognito `AdminCreateUser`; Cognito sends its default temporary-password invitation email. Existing Cognito users are simply added to the notebook membership list.
+
+The first KB milestone uses one shared Knowledge Base/index for the deployment. Notebook isolation is enforced by backend membership authorization followed by Bedrock metadata filters on every `RetrieveAndGenerate` request: `notebookId` and optional selected `documentId` values. Do not add alternate retrieval paths that skip the membership check or those filters.
 
 ## Deferred Hardening
 
 - Move ECS tasks into private subnets with NAT or VPC endpoints.
 - Add custom domains, ACM certificates, and Route 53.
 - Enable HTTPS from CloudFront to the backend origin after custom API domain and ACM are in place.
+- Replace the demo OpenSearch Serverless public collection endpoint with VPC endpoint access before real clinical or patient data use.
 - Add WAF for CloudFront.
 - Add backup and retention policies once PHI requirements are clear.
 - Add DocumentDB only if Atlas is no longer acceptable.
-- Add background workers, SQS, vector search, and cache only when product load requires them.
+- Add background workers, SQS, and cache only when product load requires them.

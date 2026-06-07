@@ -50,6 +50,22 @@ output "documents_bucket_name" {
   value = aws_s3_bucket.documents.bucket
 }
 
+output "bedrock_knowledge_base_id" {
+  value = aws_bedrockagent_knowledge_base.documents.id
+}
+
+output "bedrock_knowledge_base_data_source_id" {
+  value = aws_bedrockagent_data_source.documents.data_source_id
+}
+
+output "bedrock_knowledge_base_opensearch_collection_endpoint" {
+  value = aws_opensearchserverless_collection.bedrock_kb.collection_endpoint
+}
+
+output "bedrock_knowledge_base_vector_index_name" {
+  value = var.bedrock_knowledge_base_vector_index_name
+}
+
 output "github_actions_role_arn" {
   value = aws_iam_role.github_actions_deploy.arn
 }
@@ -68,6 +84,7 @@ output "github_backend_repository_variables" {
     ECS_TASK_DEFINITION_FAMILY = aws_ecs_task_definition.backend.family
     ECS_CONTAINER_NAME         = "api"
     ECS_DESIRED_COUNT          = "1"
+    RETRIEVAL_PROVIDER         = "bedrock-kb"
   }
 }
 

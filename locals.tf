@@ -29,6 +29,16 @@ locals {
   frontend_origin         = "https://${aws_cloudfront_distribution.app.domain_name}"
   cognito_authority       = "https://cognito-idp.${var.aws_region}.amazonaws.com/${aws_cognito_user_pool.app.id}"
   backend_ecs_service_arn = "arn:aws:ecs:${var.aws_region}:${data.aws_caller_identity.current.account_id}:service/${aws_ecs_cluster.app.name}/${aws_ecs_service.backend.name}"
+  bedrock_generation_model_arn = (
+    "arn:aws:bedrock:${var.aws_region}::foundation-model/${var.bedrock_model_id}"
+  )
+  bedrock_embedding_model_arn = (
+    "arn:aws:bedrock:${var.aws_region}::foundation-model/${var.bedrock_embedding_model_id}"
+  )
+  bedrock_kb_collection_name = trimsuffix(substr(lower(replace("${local.name_prefix}-kb", "_", "-")), 0, 32), "-")
+  bedrock_kb_vector_field    = "bedrock-knowledge-base-vector"
+  bedrock_kb_text_field      = "AMAZON_BEDROCK_TEXT_CHUNK"
+  bedrock_kb_metadata_field  = "AMAZON_BEDROCK_METADATA"
 
   github_oidc_subjects = flatten([
     for repository in var.github_repositories : [

@@ -72,6 +72,32 @@ variable "bedrock_model_id" {
   }
 }
 
+variable "bedrock_embedding_model_id" {
+  description = "Amazon Bedrock embedding model ID used by the Knowledge Base."
+  type        = string
+  default     = "amazon.titan-embed-text-v2:0"
+
+  validation {
+    condition = (
+      !strcontains(var.bedrock_embedding_model_id, "*") &&
+      !startswith(var.bedrock_embedding_model_id, "arn:") &&
+      can(regex("^[A-Za-z0-9._:-]+$", var.bedrock_embedding_model_id))
+    )
+    error_message = "bedrock_embedding_model_id must be a foundation model ID, not an ARN or wildcard."
+  }
+}
+
+variable "bedrock_knowledge_base_vector_index_name" {
+  description = "OpenSearch Serverless vector index name used by the Bedrock Knowledge Base. Must match the index created in the KB collection."
+  type        = string
+  default     = "bedrock-knowledge-base-default-index"
+
+  validation {
+    condition     = can(regex("^[a-z0-9][a-z0-9-]{1,62}[a-z0-9]$", var.bedrock_knowledge_base_vector_index_name))
+    error_message = "bedrock_knowledge_base_vector_index_name must be 3-64 lowercase alphanumeric or hyphen characters and start/end with alphanumeric."
+  }
+}
+
 variable "additional_cognito_callback_urls" {
   description = "Extra Cognito callback URLs, for example a later custom frontend domain."
   type        = list(string)
