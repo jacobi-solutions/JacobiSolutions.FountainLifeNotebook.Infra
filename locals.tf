@@ -38,6 +38,8 @@ locals {
   bedrock_kb_collection_base   = replace(lower(replace("${local.name_prefix}-kb", "_", "-")), "/[^a-z0-9-]/", "-")
   bedrock_kb_collection_prefix = trimsuffix(substr(local.bedrock_kb_collection_base, 0, 25), "-")
   bedrock_kb_collection_name   = "${local.bedrock_kb_collection_prefix}-${substr(sha1(local.name_prefix), 0, 6)}"
+  bedrock_kb_policy_prefix     = trimsuffix(substr(local.bedrock_kb_collection_base, 0, 20), "-")
+  bedrock_kb_policy_name_base  = "${local.bedrock_kb_policy_prefix}-${substr(sha1(local.name_prefix), 0, 6)}"
   bedrock_kb_vector_field      = "bedrock-knowledge-base-vector"
   bedrock_kb_text_field        = "AMAZON_BEDROCK_TEXT_CHUNK"
   bedrock_kb_metadata_field    = "AMAZON_BEDROCK_METADATA"

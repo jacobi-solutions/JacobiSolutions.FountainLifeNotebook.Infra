@@ -5,6 +5,10 @@ repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$repo_root"
 
 if [ ! -f terraform.tfvars ]; then
+  if [ ! -f terraform.tfvars.example ]; then
+    echo "terraform.tfvars.example not found." >&2
+    exit 1
+  fi
   cp terraform.tfvars.example terraform.tfvars
   echo "Created terraform.tfvars from terraform.tfvars.example."
 else

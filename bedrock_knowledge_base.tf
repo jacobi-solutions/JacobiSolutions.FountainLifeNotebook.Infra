@@ -1,5 +1,5 @@
 resource "aws_opensearchserverless_security_policy" "bedrock_kb_encryption" {
-  name = "${local.bedrock_kb_collection_name}-enc"
+  name = "${local.bedrock_kb_policy_name_base}-enc"
   type = "encryption"
 
   policy = jsonencode({
@@ -16,7 +16,7 @@ resource "aws_opensearchserverless_security_policy" "bedrock_kb_encryption" {
 }
 
 resource "aws_opensearchserverless_security_policy" "bedrock_kb_network" {
-  name = "${local.bedrock_kb_collection_name}-net"
+  name = "${local.bedrock_kb_policy_name_base}-net"
   type = "network"
 
   policy = jsonencode([
@@ -125,7 +125,7 @@ resource "aws_iam_role_policy" "bedrock_knowledge_base" {
 }
 
 resource "aws_opensearchserverless_access_policy" "bedrock_kb" {
-  name = "${local.bedrock_kb_collection_name}-data"
+  name = "${local.bedrock_kb_policy_name_base}-data"
   type = "data"
 
   policy = jsonencode([

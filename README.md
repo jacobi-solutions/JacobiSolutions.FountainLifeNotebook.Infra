@@ -33,7 +33,8 @@ invalidations without explicit approval.
 ## At A Glance
 
 - Purpose: Terraform foundation for the AWS deployment path.
-- Running app: [https://d10nrh49pw7gmt.cloudfront.net](https://d10nrh49pw7gmt.cloudfront.net)
+- Running app: current demo deployment at
+  [https://d10nrh49pw7gmt.cloudfront.net](https://d10nrh49pw7gmt.cloudfront.net)
 - Fast-track setup: `scripts/setup-local.sh`.
 - Local validation: `scripts/verify.sh`.
 - Main review areas: `main.tf`, `bedrock_knowledge_base.tf`, `variables.tf`,
@@ -145,6 +146,13 @@ The short version is:
 10. Run the frontend `Deploy Static Site` workflow.
 11. Create Cognito demo users manually.
 
+After the first backend deploy, GitHub Actions owns live ECS task definition
+revisions. Terraform still defines the initial task definition and service, but
+the ECS service ignores `task_definition` drift so a later `terraform apply`
+does not roll the service back to the bootstrap image. If backend environment
+variables change in Terraform, run the backend deploy workflow again so the
+rendered task definition picks up the new configuration.
+
 ## Details: Key Outputs
 
 ```bash
@@ -154,8 +162,10 @@ terraform output github_frontend_repository_variables
 terraform output -raw mongodb_secret_name
 ```
 
-The current deployed frontend URL is
+The current demo frontend URL is
 [https://d10nrh49pw7gmt.cloudfront.net](https://d10nrh49pw7gmt.cloudfront.net).
+For a live environment, `terraform output -raw frontend_url` is the source of
+truth.
 
 GitHub deploys use OIDC. Do not store long-lived AWS access keys in GitHub.
 

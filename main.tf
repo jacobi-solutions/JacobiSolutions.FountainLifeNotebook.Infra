@@ -555,6 +555,7 @@ resource "aws_iam_role_policy" "ecs_task_bedrock" {
           "bedrock:DeleteKnowledgeBaseDocuments",
           "bedrock:GetKnowledgeBaseDocuments",
           "bedrock:IngestKnowledgeBaseDocuments",
+          "bedrock:StartIngestionJob",
           "bedrock:Retrieve",
           "bedrock:RetrieveAndGenerate"
         ]
@@ -672,6 +673,10 @@ resource "aws_ecs_service" "backend" {
   }
 
   depends_on = [aws_lb_listener.backend_http]
+
+  lifecycle {
+    ignore_changes = [task_definition]
+  }
 }
 
 resource "aws_iam_openid_connect_provider" "github" {

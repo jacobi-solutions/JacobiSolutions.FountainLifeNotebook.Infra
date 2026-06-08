@@ -185,6 +185,13 @@ curl \
 9. Create a notebook, upload a small PDF, and ask a grounded notebook question. The backend should store the uploaded document under the notebook-specific S3 prefix and ingest it into the Bedrock Knowledge Base with notebook metadata.
 10. From a notebook where the signed-in user is `owner`, use Add user to invite a demo user by email. The backend calls Cognito `AdminCreateUser`; Cognito sends its default temporary-password invitation email. Existing Cognito users are simply added to the notebook membership list.
 
+After step 4, GitHub Actions owns live ECS task definition revisions. Terraform
+keeps the initial task definition and service definition, but the ECS service
+ignores `task_definition` drift so future applies do not roll the backend back
+to the bootstrap image. If Terraform changes backend container environment or
+secret wiring, rerun the backend deploy workflow after apply so the deployed
+task definition includes the new configuration.
+
 The first KB milestone uses one shared Knowledge Base/index for the deployment. Notebook isolation is enforced by backend membership authorization followed by Bedrock metadata filters on every `RetrieveAndGenerate` request: `notebookId` and optional selected `documentId` values. Do not add alternate retrieval paths that skip the membership check or those filters.
 
 ## Deferred Hardening
