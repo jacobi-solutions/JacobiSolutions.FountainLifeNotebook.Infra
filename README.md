@@ -1,21 +1,49 @@
 # Fountain Life Notebook Infra
 
-Terraform foundation for deploying the Fountain Life Notebook interview app to
-AWS.
+## Project Summary / Repo Layout
 
-This repo is not needed to run the app locally. Local development uses the
-sibling backend and frontend repos:
+Fountain Life Notebook is an interview project split across three repositories:
+a NestJS backend API, a React Router frontend, and Terraform infrastructure for
+the AWS deployment path. The milestone branches preserve the build-out history.
+
+This infra repo provides the Terraform foundation for the AWS deployment path.
+It is not needed to run the app locally; local development uses the sibling
+backend and frontend repos:
 
 ```text
-Ramin/
+FountainLifeNotebook/
   JacobiSolutions.FountainLifeNotebook.Backend/
   jacobi-solutions.fountain-life-notebook.frontend/
   JacobiSolutions.FountainLifeNotebook.Infra/
 ```
 
+## Project Map / Milestone Summary
+
+| Milestone | Major idea | Backend | Frontend | Infra |
+| --- | --- | --- | --- | --- |
+| 00 Starter Stack | App shells, local defaults, repo boundaries. | [backend](https://github.com/jacobi-solutions/JacobiSolutions.FountainLifeNotebook.Backend/tree/milestone%2F00-starter-stack) | [frontend](https://github.com/jacobi-solutions/jacobi-solutions.fountain-life-notebook.frontend/tree/milestone%2F00-starter-stack) | starts in Milestone 2 |
+| 01 Core Notebook | Local notebook workflow, documents, notebooks, generated contracts, local auth. | [backend](https://github.com/jacobi-solutions/JacobiSolutions.FountainLifeNotebook.Backend/tree/milestone%2F01-core-notebook) | [frontend](https://github.com/jacobi-solutions/jacobi-solutions.fountain-life-notebook.frontend/tree/milestone%2F01-core-notebook) | starts in Milestone 2 |
+| 02 AWS Ready Foundation | Cognito, S3/CloudFront, ECS, Secrets Manager, deployment variables. Infra starts here. | [backend](https://github.com/jacobi-solutions/JacobiSolutions.FountainLifeNotebook.Backend/tree/milestone%2F02-aws-ready-foundation) | [frontend](https://github.com/jacobi-solutions/jacobi-solutions.fountain-life-notebook.frontend/tree/milestone%2F02-aws-ready-foundation) | [infra](https://github.com/jacobi-solutions/JacobiSolutions.FountainLifeNotebook.Infra/tree/milestone%2F02-aws-ready-foundation) |
+| 03 Bedrock KB Notebooks | Bedrock Knowledge Bases, notebook retrieval, notebook/user isolation. | [backend](https://github.com/jacobi-solutions/JacobiSolutions.FountainLifeNotebook.Backend/tree/milestone%2F03-bedrock-kb-notebooks) | [frontend](https://github.com/jacobi-solutions/jacobi-solutions.fountain-life-notebook.frontend/tree/milestone%2F03-bedrock-kb-notebooks) | [infra](https://github.com/jacobi-solutions/JacobiSolutions.FountainLifeNotebook.Infra/tree/milestone%2F03-bedrock-kb-notebooks) |
+
 Do not run `terraform apply`, `terraform destroy`, AWS CLI mutations, secret
 writes, Cognito user creation, ECS updates, S3 uploads, or CloudFront
 invalidations without explicit approval.
+
+## At A Glance
+
+- Purpose: Terraform foundation for the AWS deployment path.
+- Running app: [https://d10nrh49pw7gmt.cloudfront.net](https://d10nrh49pw7gmt.cloudfront.net)
+- Fast-track setup: `scripts/setup-local.sh`.
+- Local validation: `scripts/verify.sh`.
+- Main review areas: `main.tf`, `bedrock_knowledge_base.tf`, `variables.tf`,
+  and `outputs.tf`.
+- More detail: [resources](#details-what-terraform-creates),
+  [validation](#details-validate-locally),
+  [deploy configuration](#details-configure-for-a-deploy),
+  [deploy sequence](#details-deploy-sequence),
+  [state and secrets](#details-state-and-secrets),
+  [supporting docs](#details-supporting-docs).
 
 ## Interview Review Path
 
@@ -28,7 +56,7 @@ For a quick infrastructure review:
 4. Read [docs/aws-deployment-runbook.md](docs/aws-deployment-runbook.md) only if
    you want the full deploy sequence.
 
-## What Terraform Creates
+## Details: What Terraform Creates
 
 - VPC networking for a demo deployment
 - ECR repository for the backend image
@@ -45,7 +73,7 @@ It does not create MongoDB Atlas, the first backend image, frontend build
 artifacts, GitHub repository variables, demo users, custom domains, ACM
 certificates, Route 53 records, or WAF.
 
-## Validate Locally
+## Details: Validate Locally
 
 Prerequisite:
 
@@ -60,12 +88,23 @@ and `terraform validate`. It does not create AWS resources.
 
 If Terraform is not installed, the script exits cleanly with a message.
 
-## Configure For A Deploy
+## Details: Configure For A Deploy
 
-Create local variables:
+Fast-track local setup:
+
+```bash
+scripts/setup-local.sh
+```
+
+That creates `terraform.tfvars` from `terraform.tfvars.example` if needed and
+runs `terraform init -backend=false` when Terraform is installed. It does not
+create AWS resources.
+
+Manual equivalent:
 
 ```bash
 test -f terraform.tfvars || cp terraform.tfvars.example terraform.tfvars
+terraform init -backend=false
 ```
 
 Edit the Cognito domain prefix and any environment-specific values:
@@ -86,7 +125,7 @@ backend_desired_count=0
 That avoids ECS trying to pull an image before the backend deploy workflow has
 pushed one to ECR.
 
-## Deploy Sequence
+## Details: Deploy Sequence
 
 Full details are in [docs/aws-deployment-runbook.md](docs/aws-deployment-runbook.md).
 The short version is:
@@ -106,7 +145,7 @@ The short version is:
 10. Run the frontend `Deploy Static Site` workflow.
 11. Create Cognito demo users manually.
 
-## Key Outputs
+## Details: Key Outputs
 
 ```bash
 terraform output -raw frontend_url
@@ -115,9 +154,12 @@ terraform output github_frontend_repository_variables
 terraform output -raw mongodb_secret_name
 ```
 
+The current deployed frontend URL is
+[https://d10nrh49pw7gmt.cloudfront.net](https://d10nrh49pw7gmt.cloudfront.net).
+
 GitHub deploys use OIDC. Do not store long-lived AWS access keys in GitHub.
 
-## State And Secrets
+## Details: State And Secrets
 
 Never commit:
 
@@ -132,7 +174,7 @@ Local state is acceptable for a single-operator bootstrap. Before team use, copy
 [backend.tf.example](backend.tf.example) to `backend.tf`, fill in the S3 state
 bucket and DynamoDB lock table, and reinitialize Terraform.
 
-## Security Notes
+## Details: Security Notes
 
 - MongoDB Atlas is the current database path; DocumentDB is deferred.
 - Bedrock is invoked through the ECS task role. No app-level LLM API key is
@@ -144,10 +186,15 @@ bucket and DynamoDB lock table, and reinitialize Terraform.
   and relies on IAM/data access policy authorization. Use VPC endpoint access
   before sensitive production data.
 
-## More Detail
+## Details: Supporting Docs
 
 - [docs/aws-deployment-runbook.md](docs/aws-deployment-runbook.md): deploy
   sequence, Knowledge Base index bootstrap, GitHub variables, demo users, smoke
   test.
 - [docs/scale-roadmap.md](docs/scale-roadmap.md): deferred scale and production
   hardening work.
+- [docs/ARCHITECTURE_DECISIONS.md](docs/ARCHITECTURE_DECISIONS.md):
+  infrastructure decisions and tradeoffs.
+- [docs/FEATURE_IDEAS.md](docs/FEATURE_IDEAS.md): possible future work.
+- [docs/TECH_DEBT.md](docs/TECH_DEBT.md): known deferred cleanup and risks.
+- [CONTRIBUTING.md](CONTRIBUTING.md): engineering workflow.
