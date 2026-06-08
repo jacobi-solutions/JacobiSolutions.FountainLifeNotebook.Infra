@@ -1,74 +1,153 @@
 # Fountain Life Notebook Infra
 
-Terraform foundation for deploying the Fountain Life Notebook interview app to AWS.
+Terraform foundation for deploying the Fountain Life Notebook interview app to
+AWS.
 
-This repo is intentionally inert until someone provides AWS credentials and runs Terraform. Do not run `terraform apply` or deploy workflows without explicit approval.
+This repo is not needed to run the app locally. Local development uses the
+sibling backend and frontend repos:
 
-## GCP Mental Model Map
+```text
+Ramin/
+  JacobiSolutions.FountainLifeNotebook.Backend/
+  jacobi-solutions.fountain-life-notebook.frontend/
+  JacobiSolutions.FountainLifeNotebook.Infra/
+```
 
-| GCP pattern | AWS shape in this repo |
-| --- | --- |
-| Cloud Build | GitHub Actions |
-| Artifact Registry | Amazon ECR |
-| Cloud Run service | ECS Fargate service behind an Application Load Balancer |
-| Static frontend hosting | S3 private bucket with CloudFront |
-| Firebase/Auth or Identity Platform | Cognito User Pool and hosted UI |
-| Secret Manager | AWS Secrets Manager injected into ECS task env |
-| Cloud Run HTTPS frontend-to-backend | CloudFront serves the SPA and proxies `/api/*` to the backend ALB |
+Do not run `terraform apply`, `terraform destroy`, AWS CLI mutations, secret
+writes, Cognito user creation, ECS updates, S3 uploads, or CloudFront
+invalidations without explicit approval.
+
+## Interview Review Path
+
+For a quick infrastructure review:
+
+1. Read the resource summary below.
+2. Skim `main.tf`, `bedrock_knowledge_base.tf`, `variables.tf`, and
+   `outputs.tf`.
+3. Run `scripts/verify.sh` to validate Terraform locally.
+4. Read [docs/aws-deployment-runbook.md](docs/aws-deployment-runbook.md) only if
+   you want the full deploy sequence.
 
 ## What Terraform Creates
 
-- VPC with two public subnets for a low-friction demo deployment.
-- Private ECS subnets with outbound internet through one NAT gateway.
-- ECR repository for the backend Docker image.
-- ECS cluster, Fargate task definition, service, CloudWatch log group, and ALB.
-- S3 document bucket used by `DOCUMENT_STORAGE_PROVIDER=s3`.
-- Private S3 frontend bucket plus CloudFront distribution.
-- CloudFront `/api/*` behavior to avoid browser mixed-content and CORS issues.
-- Cognito user pool with admin-created users only.
-- Secrets Manager placeholder for the MongoDB Atlas URI.
-- Amazon Bedrock Knowledge Base backed by an OpenSearch Serverless vector collection.
-- ECS task-role permission for Bedrock model invocation and Knowledge Base retrieval/ingestion APIs.
-- ECS task-role permission to create Cognito users so workspace owners can invite demo users by email.
-- GitHub OIDC role for backend/frontend deploy workflows on approved branch refs.
+- VPC networking for a demo deployment
+- ECR repository for the backend image
+- ECS Fargate backend service behind an Application Load Balancer
+- Private S3 bucket and CloudFront distribution for the frontend
+- CloudFront `/api/*` routing to the backend
+- Cognito user pool and hosted UI
+- S3 document bucket
+- Secrets Manager placeholder for the MongoDB Atlas URI
+- Bedrock Knowledge Base with OpenSearch Serverless vector storage
+- GitHub Actions deploy role through OIDC
 
-## First Deploy Sequence
+It does not create MongoDB Atlas, the first backend image, frontend build
+artifacts, GitHub repository variables, demo users, custom domains, ACM
+certificates, Route 53 records, or WAF.
 
-1. Create the AWS account and choose a region, defaulting to `us-east-1`.
-2. Pick a globally unique Cognito domain prefix and copy `terraform.tfvars.example` to `terraform.tfvars`.
-3. Run Terraform locally with approved AWS credentials:
+## Validate Locally
 
-   ```bash
-   terraform init
-   terraform plan
-   terraform apply
-   ```
+Prerequisite:
 
-4. Put the MongoDB secret value after the secret placeholder exists:
+- Terraform 1.7 or newer
 
-   ```bash
-   aws secretsmanager put-secret-value \
-     --secret-id "$(terraform output -raw mongodb_secret_name)" \
-     --secret-string "mongodb+srv://..."
-   ```
+```bash
+scripts/verify.sh
+```
 
-5. Enable Bedrock model access for the configured `bedrock_model_id` and `bedrock_embedding_model_id` in the selected AWS region.
-6. Copy the `github_backend_repository_variables` output into the backend repo variables.
-7. Copy the `github_frontend_repository_variables` output into the frontend repo variables.
-8. Run the backend `Deploy Backend` workflow once to publish a real image, roll ECS, and scale the service up.
-9. Set `backend_desired_count = 1` in `terraform.tfvars` after the first successful backend deployment if Terraform should preserve one running task on future applies.
-10. Run the frontend `Deploy Static Site` workflow to publish `build/client` to S3/CloudFront.
-11. Create demo users manually in Cognito with `AdminCreateUser` or the AWS console.
+This runs `terraform fmt -check -recursive`, `terraform init -backend=false`,
+and `terraform validate`. It does not create AWS resources.
 
-The first Terraform apply uses the `bootstrap` backend image tag and `backend_desired_count = 0`, so ECS does not try to pull a nonexistent image. The backend deploy workflow pushes the first real image and scales the service up.
+If Terraform is not installed, the script exits cleanly with a message.
 
-## Notes
+## Configure For A Deploy
 
-- MongoDB Atlas is the fastest database path for this milestone. DocumentDB remains a later AWS-native option.
-- Bedrock model access must be enabled in the selected AWS region before notebook answers can use the deployed LLM provider and Knowledge Base embeddings.
-- Bedrock Knowledge Bases with OpenSearch Serverless require a vector index named by `bedrock_knowledge_base_vector_index_name`; keep the index fields aligned with the Terraform locals in `bedrock_knowledge_base.tf`. With the current AWS provider lock, the index bootstrap is an explicit signed OpenSearch API step in `docs/aws-deployment-runbook.md`.
-- The demo OpenSearch Serverless network policy allows public endpoint reachability and relies on data access policy/IAM authorization. Replace this with VPC endpoint access before handling sensitive production data.
-- Fargate tasks run in private subnets. The public ALB accepts HTTP only from CloudFront origin-facing edge locations.
-- CloudFront-to-ALB origin traffic is still HTTP until an ACM certificate and custom API origin domain are added. Do not handle PHI or production patient data before enabling HTTPS origin traffic.
-- Custom domains and ACM are deferred. CloudFront's default HTTPS domain is enough for the first deployed demo and Cognito callback.
-- Terraform state can start local for the first account bootstrap. Use `backend.tf.example` to move to S3 state with DynamoDB locking before team use.
+Create local variables:
+
+```bash
+test -f terraform.tfvars || cp terraform.tfvars.example terraform.tfvars
+```
+
+Edit the Cognito domain prefix and any environment-specific values:
+
+```hcl
+aws_region            = "us-east-1"
+environment           = "demo"
+cognito_domain_prefix = "fountain-life-notebook-demo-your-unique-suffix"
+```
+
+The first apply intentionally uses:
+
+```text
+backend_image_tag=bootstrap
+backend_desired_count=0
+```
+
+That avoids ECS trying to pull an image before the backend deploy workflow has
+pushed one to ECR.
+
+## Deploy Sequence
+
+Full details are in [docs/aws-deployment-runbook.md](docs/aws-deployment-runbook.md).
+The short version is:
+
+1. Run `terraform init` and `terraform plan`.
+2. After explicit approval, run `terraform apply`.
+3. Store the MongoDB Atlas URI in the Terraform-created Secrets Manager secret.
+4. Enable Bedrock model access in the selected region.
+5. Create the OpenSearch Serverless vector index with the bootstrap step
+   documented in the runbook.
+6. Copy `terraform output github_backend_repository_variables` into the backend
+   repo variables.
+7. Copy `terraform output github_frontend_repository_variables` into the
+   frontend repo variables.
+8. Run the backend `Deploy Backend` workflow.
+9. Set `backend_desired_count = 1` in `terraform.tfvars`.
+10. Run the frontend `Deploy Static Site` workflow.
+11. Create Cognito demo users manually.
+
+## Key Outputs
+
+```bash
+terraform output -raw frontend_url
+terraform output github_backend_repository_variables
+terraform output github_frontend_repository_variables
+terraform output -raw mongodb_secret_name
+```
+
+GitHub deploys use OIDC. Do not store long-lived AWS access keys in GitHub.
+
+## State And Secrets
+
+Never commit:
+
+- `terraform.tfvars`
+- `backend.tf`
+- local `terraform.tfstate` files
+- plan files
+- account-specific outputs
+- MongoDB or AWS secrets
+
+Local state is acceptable for a single-operator bootstrap. Before team use, copy
+[backend.tf.example](backend.tf.example) to `backend.tf`, fill in the S3 state
+bucket and DynamoDB lock table, and reinitialize Terraform.
+
+## Security Notes
+
+- MongoDB Atlas is the current database path; DocumentDB is deferred.
+- Bedrock is invoked through the ECS task role. No app-level LLM API key is
+  needed.
+- CloudFront serves the frontend and proxies `/api/*` to the backend.
+- CloudFront-to-ALB origin traffic is still HTTP until custom API domains and
+  ACM are added.
+- The demo OpenSearch Serverless collection allows public endpoint reachability
+  and relies on IAM/data access policy authorization. Use VPC endpoint access
+  before sensitive production data.
+
+## More Detail
+
+- [docs/aws-deployment-runbook.md](docs/aws-deployment-runbook.md): deploy
+  sequence, Knowledge Base index bootstrap, GitHub variables, demo users, smoke
+  test.
+- [docs/scale-roadmap.md](docs/scale-roadmap.md): deferred scale and production
+  hardening work.
