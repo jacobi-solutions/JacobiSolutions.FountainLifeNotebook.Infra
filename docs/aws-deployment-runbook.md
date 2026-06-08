@@ -131,6 +131,47 @@ aws cognito-idp admin-create-user \
 
 The user will receive a temporary password flow unless message delivery is suppressed and a separate password process is used.
 
+## Uptime Monitoring
+
+AWS-native uptime monitoring is optional and off by default. To enable it, set
+these values in `terraform.tfvars`:
+
+```hcl
+monitoring_enabled = true
+monitoring_notification_emails = [
+  "alerts@example.com"
+]
+monitoring_alertcheck_allowed_emails = [
+  "alerts@example.com"
+]
+```
+
+Then run `terraform plan` and, after explicit approval, `terraform apply`.
+Terraform creates:
+
+- An SNS email alert topic in `us-east-1`.
+- Email subscriptions for the configured addresses.
+- Route 53 HTTPS health checks for `/` and `/api/health` through CloudFront.
+- CloudWatch alarms for the Route 53 health checks.
+- A CloudWatch alarm for unhealthy backend ALB targets.
+- ECS task configuration and permission for the backend alertcheck endpoint to
+  publish test alerts to the SNS topic. Only authenticated users whose email is
+  in `monitoring_alertcheck_allowed_emails` can trigger this endpoint. If that
+  list is empty, Terraform defaults it to `monitoring_notification_emails`.
+
+Each email recipient must confirm the SNS subscription email before alerts are
+delivered. To turn monitoring off, set `monitoring_enabled = false` and apply
+Terraform again.
+
+After the backend is deployed with the monitoring environment variables, trigger
+a test alert with an authenticated Cognito bearer token:
+
+```bash
+curl \
+  --header "Authorization: Bearer ${COGNITO_ID_TOKEN}" \
+  "$(terraform output -raw frontend_url)/api/alertcheck"
+```
+
 ## Expected Deploy Order
 
 1. Terraform apply creates empty infrastructure.
