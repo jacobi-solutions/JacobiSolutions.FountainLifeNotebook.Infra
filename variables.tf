@@ -124,3 +124,57 @@ variable "github_deploy_branch_refs" {
   type        = list(string)
   default     = ["main"]
 }
+
+variable "monitoring_enabled" {
+  description = "Whether to create AWS-native uptime monitoring alarms and SNS notifications."
+  type        = bool
+  default     = false
+}
+
+variable "monitoring_notification_emails" {
+  description = "Email addresses to subscribe to AWS monitoring alerts. Each address must confirm the SNS subscription email before alerts are delivered."
+  type        = list(string)
+  default     = []
+
+  validation {
+    condition = alltrue([
+      for email in var.monitoring_notification_emails : can(regex("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$", email))
+    ])
+    error_message = "monitoring_notification_emails must contain valid email addresses."
+  }
+}
+
+variable "monitoring_alertcheck_allowed_emails" {
+  description = "Authenticated user email addresses allowed to trigger /api/alertcheck. Defaults to monitoring_notification_emails when empty."
+  type        = list(string)
+  default     = []
+
+  validation {
+    condition = alltrue([
+      for email in var.monitoring_alertcheck_allowed_emails : can(regex("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$", email))
+    ])
+    error_message = "monitoring_alertcheck_allowed_emails must contain valid email addresses."
+  }
+}
+
+variable "monitoring_route53_request_interval" {
+  description = "Route 53 uptime check interval in seconds. AWS supports 10 or 30."
+  type        = number
+  default     = 30
+
+  validation {
+    condition     = contains([10, 30], var.monitoring_route53_request_interval)
+    error_message = "monitoring_route53_request_interval must be 10 or 30."
+  }
+}
+
+variable "monitoring_route53_failure_threshold" {
+  description = "Number of consecutive Route 53 health check failures before AWS marks the endpoint unhealthy."
+  type        = number
+  default     = 3
+
+  validation {
+    condition     = var.monitoring_route53_failure_threshold >= 1 && var.monitoring_route53_failure_threshold <= 10
+    error_message = "monitoring_route53_failure_threshold must be between 1 and 10."
+  }
+}

@@ -74,6 +74,17 @@ output "mongodb_secret_name" {
   value = aws_secretsmanager_secret.mongodb_uri.name
 }
 
+output "monitoring_alert_topic_arn" {
+  value = var.monitoring_enabled ? aws_sns_topic.monitoring_alerts[0].arn : null
+}
+
+output "monitoring_route53_health_check_ids" {
+  value = var.monitoring_enabled ? {
+    frontend   = aws_route53_health_check.frontend[0].id
+    api_health = aws_route53_health_check.api_health[0].id
+  } : null
+}
+
 output "github_backend_repository_variables" {
   value = {
     AWS_REGION                 = var.aws_region

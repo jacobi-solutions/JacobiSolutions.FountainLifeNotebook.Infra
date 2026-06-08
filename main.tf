@@ -555,6 +555,7 @@ resource "aws_iam_role_policy" "ecs_task_bedrock" {
           "bedrock:DeleteKnowledgeBaseDocuments",
           "bedrock:GetKnowledgeBaseDocuments",
           "bedrock:IngestKnowledgeBaseDocuments",
+          "bedrock:StartIngestionJob",
           "bedrock:Retrieve",
           "bedrock:RetrieveAndGenerate"
         ]
@@ -627,6 +628,10 @@ resource "aws_ecs_task_definition" "backend" {
         { name = "LOG_FILE_NAME", value = "backend-%DATE%.log" },
         { name = "LOG_LEVEL", value = "Information" },
         { name = "MONGODB_DATABASE", value = var.mongodb_database_name },
+        { name = "MONITORING_ALERTCHECK_ALLOWED_EMAILS", value = join(",", length(var.monitoring_alertcheck_allowed_emails) > 0 ? var.monitoring_alertcheck_allowed_emails : var.monitoring_notification_emails) },
+        { name = "MONITORING_ALERT_TOPIC_ARN", value = var.monitoring_enabled ? aws_sns_topic.monitoring_alerts[0].arn : "" },
+        # Route 53 health check alarm metrics and their SNS topic are global/us-east-1 resources.
+        { name = "MONITORING_ALERT_TOPIC_REGION", value = "us-east-1" },
         { name = "PORT", value = "3000" },
         { name = "RETRIEVAL_PROVIDER", value = "bedrock-kb" },
         { name = "STORAGE_BUCKET_NAME", value = aws_s3_bucket.documents.bucket }
@@ -668,6 +673,10 @@ resource "aws_ecs_service" "backend" {
   }
 
   depends_on = [aws_lb_listener.backend_http]
+
+  lifecycle {
+    ignore_changes = [task_definition]
+  }
 }
 
 resource "aws_iam_openid_connect_provider" "github" {

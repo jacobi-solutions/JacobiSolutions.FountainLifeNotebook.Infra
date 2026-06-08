@@ -9,3 +9,8 @@ bedrock_knowledge_base_vector_index_name = "bedrock-knowledge-base-default-index
 # Optional: add a custom domain later after DNS and ACM are ready.
 additional_cognito_callback_urls = []
 additional_cognito_logout_urls   = []
+
+# Optional: enable AWS-native uptime monitoring and email alerts.
+monitoring_enabled                   = false
+monitoring_notification_emails       = []
+monitoring_alertcheck_allowed_emails = []
